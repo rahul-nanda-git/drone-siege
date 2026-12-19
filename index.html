@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Drone Siege</title>
+<meta name="claude:search" content="Drone Siege is a room-scale AR shooter: place a glowing power core on your real floor or table, then turn and walk around to shoot attack drones that fly in from every direction before they reach it. Uses phone AR surface tracking, with a 3D drag-to-look mode on other devices. Dark neon sci-fi look with waves, arrows to off-screen drones and a healing medic drone.">
+<meta name="author" content="Rahul Nanda">
+<meta name="description" content="Drone Siege, a room-scale AR game by Rahul Nanda. Powered by Nearbuystore.in.">
+<meta name="copyright" content="© 2026 Rahul Nanda. All rights reserved.">
+<meta name="theme-color" content="#070a18">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&family=Rajdhani:wght@600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#070a18;--cyan:#2de2ff;--red:#ff3355;--gold:#ffd23f;--lime:#9dff4a;--ink:#eaf6ff}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font:18px/1.35 Rajdhani,system-ui,sans-serif;touch-action:none;user-select:none}
+canvas{position:fixed;inset:0;display:block}
+button{font:700 20px Rajdhani,system-ui,sans-serif;border:2px solid var(--cyan);border-radius:14px;padding:10px 24px;min-height:52px;cursor:pointer;color:var(--bg);background:var(--cyan);box-shadow:0 0 22px rgba(45,226,255,.5);pointer-events:auto}
+button.alt{background:transparent;color:var(--cyan)}
+button:disabled{opacity:.4;box-shadow:none}
+button:active{transform:scale(.97)}
+button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="ui">
+<style>
+#ui{position:fixed;inset:0;pointer-events:none;z-index:2}
+.screen{position:absolute;inset:0;display:grid;place-items:center;padding:max(16px,env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left));text-align:center;background:rgba(7,10,24,.72);pointer-events:auto}
+.screen[hidden],#hud[hidden]{display:none}
+.card{max-width:640px;width:100%;display:grid;gap:12px;justify-items:center}
+h1{font:900 clamp(38px,9vw,72px)/1 Orbitron,system-ui,sans-serif;margin:0;color:#fff;text-shadow:0 0 12px var(--cyan),0 0 34px var(--cyan)}
+.card p{margin:0}
+.row{display:flex;gap:14px;flex-wrap:wrap;justify-content:center}
+.legend{display:flex;gap:8px 18px;flex-wrap:wrap;justify-content:center;font-size:16px}
+.legend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;background:var(--c);box-shadow:0 0 8px var(--c)}
+.note{font-size:15px;opacity:.85;min-height:20px}
+.big{font:900 60px/1 Orbitron,system-ui,sans-serif;color:var(--gold);text-shadow:0 0 22px rgba(255,210,63,.6)}
+.stats{display:flex;gap:24px;flex-wrap:wrap;justify-content:center;font-size:17px}.stats b{color:var(--cyan);font-size:22px;display:block}
+#hud{position:absolute;inset:0;padding:max(12px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 12px max(16px,env(safe-area-inset-left));display:flex;justify-content:space-between;align-items:flex-start;font-family:Orbitron,system-ui,sans-serif}
+#score{font-size:30px;text-shadow:0 0 10px var(--cyan)}
+#wave{font-size:15px;color:var(--gold);text-shadow:0 0 8px rgba(255,210,63,.6)}
+#core{display:flex;gap:6px;align-items:center}
+#core i{width:16px;height:16px;transform:rotate(45deg);border:2px solid var(--cyan);box-shadow:0 0 8px var(--cyan);background:rgba(45,226,255,.5)}
+#core i.off{background:transparent;opacity:.35;box-shadow:none}
+#hint{position:absolute;left:0;right:0;bottom:max(24px,env(safe-area-inset-bottom));text-align:center;font-size:19px;font-weight:700;text-shadow:0 0 8px #000,0 0 3px #000;padding:0 20px}
+#banner{position:absolute;left:0;right:0;top:34%;text-align:center;font:900 clamp(30px,7vw,56px)/1 Orbitron,system-ui,sans-serif;color:#fff;text-shadow:0 0 16px var(--cyan);opacity:0;transition:opacity .3s}
+#banner.on{opacity:1}
+#arrows i{position:absolute;width:0;height:0;border-left:13px solid transparent;border-right:13px solid transparent;border-bottom:26px solid var(--red);filter:drop-shadow(0 0 6px var(--red));margin:-13px 0 0 -13px}
+#pops b{position:absolute;font:900 20px Orbitron,system-ui,sans-serif;transform:translate(-50%,-50%);animation:up .8s ease-out forwards;text-shadow:0 0 8px #000}
+@keyframes up{to{transform:translate(-50%,-160%);opacity:0}}
+#cross{position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-13px;border:2px solid rgba(45,226,255,.8);border-radius:50%;box-shadow:0 0 8px var(--cyan)}
+#cross[hidden]{display:none}
+#hitflash{position:absolute;inset:0;background:radial-gradient(transparent 40%,rgba(255,40,70,.55));opacity:0;transition:opacity .25s}
+#hitflash.on{opacity:1;transition:none}
+</style>
+  <div id="hitflash"></div>
+  <div id="arrows"></div>
+  <div id="pops"></div>
+  <div id="cross" hidden></div>
+  <div id="hud" hidden>
+    <div><div id="score">0</div><div id="wave">WAVE 1</div></div>
+    <div id="core"></div>
+  </div>
+  <div id="hint"></div>
+  <div id="banner"></div>
+
+  <section class="screen" id="menu">
+    <div class="card">
+      <h1>DRONE SIEGE</h1>
+      <p>Place a power core in your real room. Drones attack from every direction, so turn around, walk, and tap to shoot them down before they reach the core.</p>
+      <div class="legend"><span style="--c:#ff3355">Scout</span><span style="--c:#ffd23f">Dart: fast</span><span style="--c:#ff8a1f">Tank: 3 hits</span><span style="--c:#9dff4a">Medic: repairs the core</span></div>
+      <div class="row">
+        <button id="playAR" disabled>Start AR</button>
+        <button id="play3D" class="alt">Play in 3D</button>
+      </div>
+      <p class="note" id="msg">Checking for AR support…</p>
+      <p class="note" id="bestMenu"></p>
+    </div>
+  </section>
+  <section class="screen" id="over" hidden>
+    <div class="card">
+      <p>The core has fallen</p>
+      <div class="big" id="final">0</div>
+      <div class="stats"><span><b id="stWave">1</b>wave</span><span><b id="stKills">0</b>drones down</span><span><b id="stAcc">0%</b>accuracy</span><span><b id="stBest">0</b>best</span></div>
+      <p class="note" id="newBest"></p>
+      <div class="row"><button id="again">Play again</button><button id="exit" class="alt">Menu</button></div>
+    </div>
+  </section>
+</div>
+
+<script type="module">
+/* Drone Siege © 2026 Rahul Nanda. All rights reserved. Powered by Nearbuystore.in */
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+{
+const $=s=>document.querySelector(s);
+const ui=$('#ui');
+
+// ---------- renderer & scene ----------
+const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));renderer.setSize(innerWidth,innerHeight);
+renderer.xr.enabled=true;document.body.prepend(renderer.domElement);
+const scene=new THREE.Scene();
+const camera=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,.01,60);
+camera.rotation.order='YXZ';
+scene.add(new THREE.HemisphereLight(0xcfefff,0x1a1d3a,1.3));
+const sun=new THREE.DirectionalLight(0xffffff,1.4);sun.position.set(1,3,2);scene.add(sun);
+addEventListener('resize',()=>{if(renderer.xr.isPresenting)return;camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+
+// 3D-mode environment (hidden in AR, where your real room is the backdrop)
+const BG=new THREE.Color(0x070a18),env=new THREE.Group();scene.add(env);
+{
+  const grid=new THREE.GridHelper(24,48,0x2de2ff,0x16204a);grid.material.transparent=true;grid.material.opacity=.45;env.add(grid);
+  const floor=new THREE.Mesh(new THREE.CircleGeometry(12,48),new THREE.MeshStandardMaterial({color:0x0b1026,roughness:.9}));floor.rotation.x=-Math.PI/2;floor.position.y=-.002;env.add(floor);
+  const pm=new THREE.MeshStandardMaterial({color:0x111833,roughness:.6,metalness:.4}),em=new THREE.MeshBasicMaterial({color:0xff3355});
+  for(let i=0;i<10;i++){const a=i/10*Math.PI*2,r=6+(i%3);const h=1.5+(i%4)*.8;const p=new THREE.Mesh(new THREE.BoxGeometry(.5,h,.5),pm);p.position.set(Math.cos(a)*r,h/2,Math.sin(a)*r);env.add(p);
+    const s=new THREE.Mesh(new THREE.BoxGeometry(.52,.04,.52),em);s.position.set(p.position.x,h-.2,p.position.z);env.add(s)}
+  const starG=new THREE.BufferGeometry(),sp=[];for(let i=0;i<500;i++){const a=Math.random()*Math.PI*2,e=Math.random()*1.2,r=25;sp.push(Math.cos(a)*Math.cos(e)*r,Math.sin(e)*r+1,Math.sin(a)*Math.cos(e)*r)}
+  starG.setAttribute('position',new THREE.Float32BufferAttribute(sp,3));env.add(new THREE.Points(starG,new THREE.PointsMaterial({color:0xbfe2ff,size:.06})));
+}
+
+// ---------- the core ----------
+const arena=new THREE.Group();arena.visible=false;scene.add(arena);
+const CORE_Y=.3,coreTarget=new THREE.Vector3(0,CORE_Y,0);
+const coreMat=new THREE.MeshStandardMaterial({color:0x2de2ff,emissive:0x2de2ff,emissiveIntensity:1.5,roughness:.25,metalness:.2});
+const gem=new THREE.Mesh(new THREE.OctahedronGeometry(.09),coreMat);gem.position.y=CORE_Y;arena.add(gem);
+const halo=new THREE.Mesh(new THREE.TorusGeometry(.16,.007,8,56),new THREE.MeshBasicMaterial({color:0x2de2ff}));halo.position.y=CORE_Y;halo.rotation.x=Math.PI/2;arena.add(halo);
+const halo2=halo.clone();halo2.scale.setScalar(.75);arena.add(halo2);
+const base=new THREE.Mesh(new THREE.CylinderGeometry(.17,.22,.05,40),new THREE.MeshStandardMaterial({color:0x1b2440,metalness:.8,roughness:.35}));base.position.y=.025;arena.add(base);
+const baseRing=new THREE.Mesh(new THREE.TorusGeometry(.2,.006,6,56),new THREE.MeshBasicMaterial({color:0x2de2ff}));baseRing.rotation.x=Math.PI/2;baseRing.position.y=.05;arena.add(baseRing);
+const pillar=new THREE.Mesh(new THREE.CylinderGeometry(.012,.035,.22,12,1,true),new THREE.MeshBasicMaterial({color:0x2de2ff,transparent:true,opacity:.45,blending:THREE.AdditiveBlending,depthWrite:false}));pillar.position.y=.16;arena.add(pillar);
+const shield=new THREE.Mesh(new THREE.SphereGeometry(.34,28,18),new THREE.MeshBasicMaterial({color:0xff3355,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending}));shield.position.y=CORE_Y-.05;arena.add(shield);
+
+// placement reticle (AR)
+const reticle=new THREE.Mesh(new THREE.RingGeometry(.14,.18,40).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0x2de2ff}));
+reticle.matrixAutoUpdate=false;reticle.visible=false;scene.add(reticle);
+
+// ---------- drones ----------
+const TYPES={
+  scout:{col:0xff3355,hp:1,spd:1,size:1,pts:10},
+  dart:{col:0xffd23f,hp:1,spd:1.75,size:.75,pts:15},
+  tank:{col:0xff8a1f,hp:3,spd:.6,size:1.5,pts:30},
+  medic:{col:0x9dff4a,hp:1,spd:1.1,size:.9,pts:25,heal:true}
+};
+const G={body:new THREE.SphereGeometry(.055,20,14),ring:new THREE.TorusGeometry(.08,.009,8,32),eye:new THREE.SphereGeometry(.018,12,8),arm:new THREE.BoxGeometry(.2,.008,.012),rotor:new THREE.CylinderGeometry(.035,.035,.003,16),hit:new THREE.SphereGeometry(.17,10,8)};
+const metal=new THREE.MeshStandardMaterial({color:0x2a3150,metalness:.85,roughness:.3});
+const rotorMat=new THREE.MeshBasicMaterial({color:0xbfe2ff,transparent:true,opacity:.35});
+const hitMat=new THREE.MeshBasicMaterial({visible:false});
+let drones=[];
+function makeDrone(kind){
+  const T=TYPES[kind],g=new THREE.Group(),glowMat=new THREE.MeshStandardMaterial({color:T.col,emissive:T.col,emissiveIntensity:1.8});
+  g.add(new THREE.Mesh(G.body,metal));
+  const ring=new THREE.Mesh(G.ring,glowMat);ring.rotation.x=Math.PI/2;g.add(ring);
+  const eye=new THREE.Mesh(G.eye,glowMat);eye.position.z=.05;g.add(eye);
+  const rotors=[];
+  for(const r of[0,Math.PI/2]){const a=new THREE.Mesh(G.arm,metal);a.rotation.y=r+Math.PI/4;g.add(a)}
+  for(let i=0;i<4;i++){const a=i*Math.PI/2+Math.PI/4,ro=new THREE.Mesh(G.rotor,rotorMat);ro.position.set(Math.cos(a)*.1,.012,Math.sin(a)*.1);g.add(ro);rotors.push(ro)}
+  const hit=new THREE.Mesh(G.hit,hitMat);g.add(hit);
+  g.scale.setScalar(T.size*(xr?1.7:2.6));
+  const d={kind,...T,g,hit,glowMat,rotors,pos:new THREE.Vector3(),phase:Math.random()*9,flash:0};
+  hit.userData.d=d;return d;
+}
+function spawnDrone(kind){
+  const d=makeDrone(kind),a=Math.random()*Math.PI*2,r=(xr?2.4:4.2)+Math.random()*(xr?1:1.6);
+  d.pos.set(Math.cos(a)*r,(xr?.5:.6)+Math.random()*(xr?1.2:1.6),Math.sin(a)*r);
+  d.g.position.copy(d.pos);arena.add(d.g);drones.push(d);
+  // a soft beep from the drone's direction, so you can hear one coming from behind
+  const wp=d.g.getWorldPosition(new THREE.Vector3()).applyMatrix4(viewCam().matrixWorldInverse);
+  tone(kind==='medic'?900:520,.12,'sine',.04,0,Math.max(-1,Math.min(1,wp.x/1.5)));
+}
+
+// ---------- effects ----------
+const fx=[];
+const laserGeo=new THREE.CylinderGeometry(.0025,.0025,1,6).translate(0,.5,0);
+function laser(a,b){
+  const m=new THREE.Mesh(laserGeo,new THREE.MeshBasicMaterial({color:0x7ff0ff,transparent:true,opacity:1,blending:THREE.AdditiveBlending,depthWrite:false}));
+  const dir=b.clone().sub(a),len=dir.length();m.position.copy(a);m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dir.normalize());m.scale.set(1,len,1);
+  scene.add(m);fx.push({m,life:.14,max:.14});
+}
+const sparkGeo=new THREE.BoxGeometry(.018,.018,.018);
+function explode(p,col,n=22){
+  const mat=new THREE.MeshBasicMaterial({color:col,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false});
+  for(let i=0;i<n;i++){const m=new THREE.Mesh(sparkGeo,mat);m.position.copy(p);scene.add(m);
+    fx.push({m,v:new THREE.Vector3(Math.random()-.5,Math.random()-.2,Math.random()-.5).normalize().multiplyScalar(.6+Math.random()*1.4),life:.7,max:.7,spark:true})}
+  const flashM=new THREE.Mesh(new THREE.SphereGeometry(.08,12,8),new THREE.MeshBasicMaterial({color:col,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false}));
+  flashM.position.copy(p);scene.add(flashM);fx.push({m:flashM,life:.25,max:.25,grow:true});
+}
+function updateFX(dt){
+  for(const f of fx){
+    f.life-=dt;const k=Math.max(0,f.life/f.max);f.m.material.opacity=k;
+    if(f.spark){f.v.y-=2*dt;f.m.position.addScaledVector(f.v,dt);f.m.rotation.x+=dt*8}
+    if(f.grow)f.m.scale.setScalar(1+(1-k)*3);
+    if(f.life<=0){scene.remove(f.m);if(!f.spark)f.m.material.dispose()}
+  }
+  for(let i=fx.length-1;i>=0;i--)if(fx[i].life<=0)fx.splice(i,1);
+}
+
+// ---------- sound ----------
+let ac=null;
+function tone(f,d=.1,type='sine',v=.07,to=0,pan=0){if(!ac)return;try{const o=ac.createOscillator(),g=ac.createGain(),p=ac.createStereoPanner();o.type=type;o.frequency.value=f;if(to)o.frequency.exponentialRampToValueAtTime(to,ac.currentTime+d);g.gain.value=v;g.gain.exponentialRampToValueAtTime(.0001,ac.currentTime+d);p.pan.value=pan;o.connect(g).connect(p).connect(ac.destination);o.start();o.stop(ac.currentTime+d)}catch(e){}}
+function boom(){if(!ac)return;const n=ac.sampleRate*.35,b=ac.createBuffer(1,n,ac.sampleRate),c=b.getChannelData(0);for(let i=0;i<n;i++)c[i]=(Math.random()*2-1)*(1-i/n)**2;const s=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();f.type='lowpass';f.frequency.value=900;g.gain.value=.25;s.buffer=b;s.connect(f).connect(g).connect(ac.destination);s.start()}
+const buzz=ms=>{try{navigator.vibrate?.(ms)}catch(e){}};
+function unlockAudio(){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(e){}}
+
+// ---------- game state ----------
+let mode='menu',xr=false,session=null,hitSrc=null;
+let score=0,coreHP=5,wave=0,toSpawn=0,spawnT=0,waveGap=0,shots=0,hits=0,kills=0,best=0;
+try{best=+localStorage.getItem('siegeBest')||0}catch(e){}
+const showBest=()=>{$('#bestMenu').textContent=best?`Best: ${best}`:''};showBest();
+const viewCam=()=>renderer.xr.isPresenting?renderer.xr.getCamera():camera;
+
+function hud(){
+  $('#score').textContent=score;$('#wave').textContent=`WAVE ${wave}`;
+  $('#core').innerHTML=Array.from({length:5},(_,i)=>`<i class="${i<coreHP?'':'off'}"></i>`).join('');
+}
+let bannerT=0;
+function banner(s,sec=1.6){const b=$('#banner');b.textContent=s;b.classList.add('on');bannerT=sec}
+function hint(s){$('#hint').textContent=s}
+function pop(worldPos,text,col){
+  const v=worldPos.clone().project(viewCam());if(v.z>1)return;
+  const el=document.createElement('b');el.textContent=text;el.style.color=col;el.style.left=((v.x+1)/2*innerWidth)+'px';el.style.top=((1-v.y)/2*innerHeight)+'px';
+  $('#pops').append(el);setTimeout(()=>el.remove(),850);
+}
+
+function clearDrones(){for(const d of drones){arena.remove(d.g);d.glowMat.dispose()}drones=[]}
+function startGame(){
+  clearDrones();score=0;coreHP=5;wave=0;shots=0;hits=0;kills=0;waveGap=.6;toSpawn=0;
+  mode='play';$('#menu').hidden=true;$('#over').hidden=true;$('#hud').hidden=false;
+  hint(xr?'Tap the screen to shoot. Red arrows point to drones you can\'t see.':'Drag to look around, tap to shoot.');setTimeout(()=>{if(mode==='play')hint('')},5000);
+  hud();
+}
+function nextWave(){
+  wave++;toSpawn=4+wave*3;spawnT=.5;banner(`WAVE ${wave}`);tone(660,.15,'square',.05);setTimeout(()=>tone(990,.2,'square',.05),160);
+  if(wave>1&&coreHP<5){coreHP++;pop(arena.localToWorld(coreTarget.clone()),'+1 CORE','#2de2ff')}
+  hud();
+}
+function pickKind(){
+  const r=Math.random();
+  if(r<.07)return'medic';
+  if(wave>=3&&r<.07+Math.min(.22,(wave-2)*.06))return'tank';
+  if(wave>=2&&r<.45)return'dart';
+  return'scout';
+}
+function gameOver(){
+  mode='over';$('#hud').hidden=true;$('#cross').hidden=true;hint('');
+  const nb=score>0&&score>best;if(nb){best=score;try{localStorage.setItem('siegeBest',best)}catch(e){}}
+  $('#final').textContent=score;$('#stWave').textContent=wave;$('#stKills').textContent=kills;$('#stAcc').textContent=(shots?Math.round(hits/shots*100):0)+'%';$('#stBest').textContent=best;
+  $('#newBest').textContent=nb?'New best!':'';$('#exit').textContent=xr?'Exit AR':'Menu';$('#over').hidden=false;
+  explode(arena.localToWorld(coreTarget.clone()),0x2de2ff,60);boom();buzz([120,60,240]);
+}
+function toMenu(){mode='menu';clearDrones();arena.visible=false;reticle.visible=false;$('#over').hidden=true;$('#hud').hidden=true;$('#cross').hidden=true;$('#menu').hidden=false;hint('');showBest()}
+
+// ---------- shooting ----------
+const ray=new THREE.Raycaster();
+function shoot(origin,dir){
+  if(mode!=='play')return;
+  shots++;ray.set(origin,dir);ray.far=20;
+  const hit=ray.intersectObjects(drones.map(d=>d.hit),false)[0];
+  const cam=viewCam(),muzzle=origin.clone().addScaledVector(dir,.3).add(new THREE.Vector3(.03,-.04,0).applyQuaternion(cam.quaternion));
+  const end=hit?hit.point:origin.clone().addScaledVector(dir,8);
+  laser(muzzle,end);tone(1500,.09,'square',.035,320);
+  if(!hit)return;
+  hits++;const d=hit.object.userData.d;d.hp--;d.flash=.12;
+  if(d.hp>0){tone(300,.08,'square',.05);return}
+  kills++;score+=d.pts;const wp=d.g.getWorldPosition(new THREE.Vector3());
+  explode(wp,d.col);boom();buzz(25);pop(wp,`+${d.pts}`,'#'+d.col.toString(16).padStart(6,'0'));
+  if(d.heal&&coreHP<5){coreHP++;pop(arena.localToWorld(coreTarget.clone()),'+1 CORE','#9dff4a')}
+  arena.remove(d.g);d.glowMat.dispose();drones=drones.filter(x=>x!==d);hud();
+}
+
+// 3D mode: drag to look, tap to shoot
+let yaw=0,pitch=-.32,drag=null;
+renderer.domElement.addEventListener('pointerdown',e=>{if(xr)return;drag={x:e.clientX,y:e.clientY,moved:0}});
+addEventListener('pointermove',e=>{if(!drag||xr)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.moved+=Math.abs(dx)+Math.abs(dy);drag.x=e.clientX;drag.y=e.clientY;
+  yaw-=dx*.005;pitch=Math.max(-1.2,Math.min(1.1,pitch-dy*.004))});
+addEventListener('pointerup',e=>{if(!drag||xr)return;const tap=drag.moved<10;drag=null;
+  if(tap&&mode==='play'){const ndc=new THREE.Vector2(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);ray.setFromCamera(ndc,camera);shoot(ray.ray.origin.clone(),ray.ray.direction.clone())}});
+
+// AR: taps arrive as XR "select" events, with a ray through the tapped point
+const ctrl=renderer.xr.getController(0);scene.add(ctrl);
+ctrl.addEventListener('select',()=>{
+  if(mode==='place'&&reticle.visible){
+    arena.position.setFromMatrixPosition(reticle.matrix);arena.visible=true;reticle.visible=false;
+    tone(440,.2,'sine',.06,880);startGame();return;
+  }
+  if(mode!=='play')return;
+  const o=new THREE.Vector3().setFromMatrixPosition(ctrl.matrixWorld),q=new THREE.Quaternion().setFromRotationMatrix(ctrl.matrixWorld);
+  shoot(o,new THREE.Vector3(0,0,-1).applyQuaternion(q).normalize());
+});
+for(const b of document.querySelectorAll('#ui button'))b.addEventListener('beforexrselect',e=>e.preventDefault());
+
+async function startAR(){
+  unlockAudio();
+  try{
+    session=await navigator.xr.requestSession('immersive-ar',{requiredFeatures:['hit-test'],optionalFeatures:['dom-overlay'],domOverlay:{root:ui}});
+  }catch(e){$('#msg').textContent='AR could not start on this device. Try Play in 3D.';return}
+  renderer.xr.setReferenceSpaceType('local');await renderer.xr.setSession(session);
+  xr=true;scene.background=null;scene.fog=null;env.visible=false;
+  session.addEventListener('end',()=>{xr=false;hitSrc=null;session=null;toMenu()});
+  try{const vs=await session.requestReferenceSpace('viewer');hitSrc=await session.requestHitTestSource({space:vs})}catch(e){}
+  mode='place';$('#menu').hidden=true;hint('Move your phone slowly over the floor or a table. When the ring appears, tap to place the core.');
+}
+function start3D(){
+  unlockAudio();xr=false;scene.background=BG;scene.fog=new THREE.Fog(0x070a18,6,22);env.visible=true;
+  arena.position.set(0,0,0);arena.visible=true;camera.position.set(0,1.2,.95);yaw=0;pitch=-.42;
+  startGame();
+}
+
+// ---------- off-screen arrows ----------
+const arrowBox=$('#arrows'),arrowEls=[];
+function drawArrows(){
+  const cam=viewCam(),W=innerWidth,H=innerHeight,m=Math.min(W,H)/2-34;
+  const list=mode==='play'?drones.map(d=>({d,v:d.g.getWorldPosition(new THREE.Vector3())})):[];
+  list.sort((a,b)=>a.v.distanceTo(cam.position)-b.v.distanceTo(cam.position));
+  let n=0;
+  for(const {v}of list.slice(0,6)){
+    const c=v.clone().applyMatrix4(cam.matrixWorldInverse),p=v.clone().project(cam);
+    if(c.z<0&&Math.abs(p.x)<.95&&Math.abs(p.y)<.95)continue;            // on screen already
+    let dx=c.x,dy=-c.y;if(Math.hypot(dx,dy)<1e-3)dy=1;
+    const a=Math.atan2(dy,dx),cs=Math.cos(a),sn=Math.sin(a);
+    const k=Math.min((W/2-34)/Math.max(1e-3,Math.abs(cs)),(H/2-34)/Math.max(1e-3,Math.abs(sn)));   // push the arrow out to the screen edge
+    const el=arrowEls[n]||(arrowEls[n]=arrowBox.appendChild(document.createElement('i')));
+    el.style.display='';el.style.left=(W/2+cs*k)+'px';el.style.top=(H/2+sn*k)+'px';el.style.transform=`rotate(${a+Math.PI/2}rad)`;n++;
+  }
+  for(let i=n;i<arrowEls.length;i++)arrowEls[i].style.display='none';
+}
+
+// ---------- main loop ----------
+let last=0,clock=0;
+renderer.setAnimationLoop((time,frame)=>{
+  const dt=Math.min(.05,last?(time-last)/1000:0);last=time;clock+=dt;
+  if(frame&&mode==='place'&&hitSrc){
+    const r=frame.getHitTestResults(hitSrc);
+    if(r.length){const pose=r[0].getPose(renderer.xr.getReferenceSpace());reticle.visible=true;reticle.matrix.fromArray(pose.transform.matrix)}else reticle.visible=false;
+  }
+  if(!xr)camera.rotation.set(pitch,yaw,0);
+  gem.rotation.y+=dt*1.6;gem.position.y=CORE_Y+Math.sin(clock*2)*.012;halo.rotation.z+=dt*.8;halo2.rotation.x+=dt*1.3;
+  coreMat.emissiveIntensity=1.2+Math.sin(clock*4)*.3+(coreHP<=2?Math.sin(clock*14)*.6:0);
+  shield.material.opacity=Math.max(0,shield.material.opacity-dt*1.5);
+  if(bannerT>0&&(bannerT-=dt)<=0)$('#banner').classList.remove('on');
+
+  if(mode==='play'){
+    if(toSpawn<=0&&drones.length===0){waveGap-=dt;if(waveGap<=0){nextWave();waveGap=2.4}}
+    if(toSpawn>0){spawnT-=dt;if(spawnT<=0){spawnDrone(pickKind());toSpawn--;spawnT=Math.max(.45,1.7-wave*.12)*(.6+Math.random()*.8)}}
+    const camW=viewCam().position;
+    for(const d of drones){
+      const dir=coreTarget.clone().sub(d.pos),dist=dir.length();
+      if(dist<.24){ // reached the core
+        coreHP--;shield.material.opacity=.7;$('#hitflash').classList.add('on');setTimeout(()=>$('#hitflash').classList.remove('on'),80);
+        explode(d.g.getWorldPosition(new THREE.Vector3()),0xff3355,26);boom();buzz([80,40,80]);tone(120,.4,'sawtooth',.09,50);
+        d.dead=true;arena.remove(d.g);d.glowMat.dispose();hud();
+        if(coreHP<=0){gameOver();break}
+        continue;
+      }
+      const spd=.32*(1+wave*.1)*d.spd;
+      d.pos.addScaledVector(dir.normalize(),Math.min(dist,spd*dt));
+      const side=new THREE.Vector3(-dir.z,0,dir.x).multiplyScalar(Math.sin(clock*2.2+d.phase)*.08);
+      d.g.position.copy(d.pos).add(side);d.g.position.y+=Math.sin(clock*3+d.phase)*.03;
+      d.g.lookAt(arena.localToWorld(coreTarget.clone()));
+      for(const r of d.rotors)r.rotation.y+=dt*40;
+      if(d.flash>0){d.flash-=dt;d.glowMat.emissive.setHex(0xffffff)}else d.glowMat.emissive.setHex(d.col);
+    }
+    drones=drones.filter(d=>!d.dead);
+  }
+  updateFX(dt);
+  renderer.render(scene,camera);
+  drawArrows();
+});
+
+// ---------- buttons ----------
+$('#play3D').onclick=start3D;
+$('#playAR').onclick=startAR;
+$('#again').onclick=()=>{arena.visible=true;startGame()};
+$('#exit').onclick=()=>{if(session)session.end();else toMenu()};
+(async()=>{
+  let ok=false;try{ok=!!navigator.xr&&await navigator.xr.isSessionSupported('immersive-ar')}catch(e){}
+  $('#playAR').disabled=!ok;
+  $('#msg').textContent=ok?'Best played in AR: stand up and give yourself room to turn around.':'AR needs an Android phone with Google Play Services for AR. You can play in 3D here.';
+})();
+scene.background=BG;scene.fog=new THREE.Fog(0x070a18,6,22);camera.position.set(0,1.2,.95);camera.rotation.set(-.42,0,0);arena.visible=true;
+
+if(location.hash==='#debug')window.__ds={drones:()=>drones,camera,THREE};
+if('serviceWorker' in navigator&&location.protocol==='https:'){navigator.serviceWorker.register('sw.js').catch(()=>{})}
+}
+</script>
+</body>
+</html>
